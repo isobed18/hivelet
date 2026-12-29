@@ -14,7 +14,8 @@ It runs natively on Windows, without WSL or tmux, and on macOS and Linux.
 
 ![Demo: the lead sees how much each subscription has left and gives out the work by that](docs/images/demo.gif)
 
-<sub>A real run. Only the quota numbers were set for the recording.</sub>
+<sub>After the intro, a real run. Only the quota numbers were set for the recording. Not affiliated with Anthropic, OpenAI or
+Google; their names and logos belong to them.</sub>
 
 I built it because I had several subscriptions, used them one at a time in separate terminals, and kept checking which one
 still had usage left. It is a small tool for one person, not a company platform.
