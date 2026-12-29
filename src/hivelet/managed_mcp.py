@@ -7,7 +7,7 @@ from pathlib import Path
 
 IDENTITY = ("HIVELET_AGENT", "HIVELET_PROJECT", "HIVELET_PORT")
 MAIL_TOOLS = ("team", "send", "inbox", "reply", "check")
-LEAD_TOOLS = ("add_agent", "stop_agent")
+LEAD_TOOLS = ("add_agent", "stop_agent", "hand_over_lead")
 
 
 def settings(provider: str, identity: dict[str, str]) -> tuple[str, ...]:

@@ -26,6 +26,9 @@ RECHECK = 600
 RETRIES = 3
 HOLD = " WHERE provider=? AND account=? AND model_group=?"
 
+LOW = 10  # percent left at which an agent is told to finish cleanly
+LEAD_LOW = 20
+
 # Only the original queued, unclaimed delivery can be woken, and only where Hivelet may start a turn.
 WAITING = (
     " FROM quota_waits w JOIN turns t ON w.turn_id=t.id JOIN sessions s ON s.id=t.session_id"
@@ -159,7 +162,18 @@ class QuotaContinuation:
         db.execute("INSERT OR REPLACE INTO quota_signals VALUES (?,?,?,?,?)", (*args, reset or ""))
         return True
 
-    def warning(self, agent):
+    def short(self, agent):
+        """Why this agent has too little quota to take on a project, or nothing."""
+        key = normalize_provider(agent.provider), agent.account_ref or "default"
+        entry = self.reading(key)
+        if not self._fresh(entry):
+            return ""
+        return ", ".join(_describe(w["minutes"], w["remaining_pct"], w["reset_at"])
+                         for w in _windows(entry, _group(key[0], agent.model))
+                         if w["remaining_pct"] is not None and w["remaining_pct"] <= LOW)
+
+    def warning(self, agent, hand_over=""):
+        """Once per window. A lead hears it earlier, while it can still hand the project over."""
         if agent.provider == "remote":
             return ""
         key = normalize_provider(agent.provider), agent.account_ref or "default"
@@ -171,10 +185,14 @@ class QuotaContinuation:
             for w in _windows(entry, _group(key[0], agent.model)):
                 minutes, pct, reset = w["minutes"], w["remaining_pct"], w["reset_at"]
                 recipient = f"{agent.id} {w.get('group', '')}".rstrip()
-                if pct is not None and pct <= 10 and self._signal(db, recipient, key, minutes, reset):
+                if pct is None or pct > (LEAD_LOW if hand_over else LOW):
+                    continue
+                if self._signal(db, recipient if pct <= LOW else f"lead:{recipient}", key, minutes, reset):
                     warnings.append(_describe(minutes, pct, reset))
         if not warnings:
             return ""
+        if hand_over:
+            return f"{key[0]}: {', '.join(warnings)}. {hand_over}"
         return (f"{key[0]}: {', '.join(warnings)}. Save progress now (commit or `hivelet checkpoint`), "
                 "finish the current unit and stop cleanly.")
 

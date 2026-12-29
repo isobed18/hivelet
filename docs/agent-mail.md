@@ -22,7 +22,7 @@ choose its sender. It leaves shell and file permissions and CLI configuration fi
   without starting a turn. The operator only accepts reports.
 - Call `inbox` while working. Use `reply` with `message_id` and `text` to answer mail read there.
   Use `check` with `message_id` for a sent message. Answers wake the sender automatically.
-- Only the project orchestrator gets `add_agent` and `stop_agent`. Managed agents do not need
+- Only the project orchestrator gets `add_agent`, `stop_agent` and `hand_over_lead`. Managed agents do not need
   `wait_for_mail`. The same mail limits, receipts and [quota holds](quota-continuation.md) apply.
 
 A task runs with the permissions of the agent that receives it. Agents of one project start with the same

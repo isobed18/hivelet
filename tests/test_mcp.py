@@ -110,7 +110,8 @@ def test_legacy_discovery(tmp_path, version):
         assert rpc.initialize(version) == ("2025-11-25" if version == "unsupported" else version)
         assert rpc.request("ping")["result"] == {}
         tools = {t["name"]: t for t in rpc.request("tools/list")["result"]["tools"]}
-        assert set(tools) == {"team", "send", "inbox", "reply", "check", "add_agent", "stop_agent", "wait_for_mail"}
+        assert set(tools) == {"team", "send", "inbox", "reply", "check", "add_agent", "stop_agent",
+                              "hand_over_lead", "wait_for_mail"}
         assert {k for k, v in tools.items() if v["annotations"]["readOnlyHint"]} == {"team", "check"}
         assert tools["wait_for_mail"]["inputSchema"]["properties"]["timeout"]["maximum"] == 50
 
@@ -231,7 +232,7 @@ def test_managed_tools_follow_project_role_even_after_discovery(env, team):  # n
         assert "unavailable" in rpc.tool("wait_for_mail", error=True)
         assert "unavailable" in rpc.tool("add_agent", name="Another", provider="codex", error=True)
         env.runtime.swarm.configure(pid, "forge")
-        assert names() == basic | {"add_agent", "stop_agent"}
+        assert names() == basic | {"add_agent", "stop_agent", "hand_over_lead"}
         assert "Another" in rpc.tool("add_agent", name="Another", provider="codex")
         env.runtime.swarm.configure(pid, "atlas")
         assert "unavailable" in rpc.tool("stop_agent", name="Another", error=True)

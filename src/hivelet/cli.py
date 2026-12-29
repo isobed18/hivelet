@@ -196,6 +196,11 @@ def build_parser() -> argparse.ArgumentParser:
     remove = sub.add_parser("remove", help="stop a teammate and take it off the team; its history stays")
     remove.add_argument("name")
     _identity(remove)
+    lead = sub.add_parser("lead", help="as the lead, hand the project to a teammate with a brief")
+    lead.add_argument("name")
+    lead.add_argument("--key", default=None, help="stable key when retrying the same handover")
+    _body(lead)
+    _identity(lead)
     issues = sub.add_parser("issues", help="list or inspect open GitHub issues for this project (read-only)")
     issues.add_argument("number", type=int, nargs="?", default=None, help="GitHub issue number to inspect")
     issues.add_argument("--watch", choices=("on", "off"), default=None, help="report new issues to the orchestrator")
@@ -549,6 +554,8 @@ def cmd_inbox(args: argparse.Namespace) -> int:
     data = _inbox(args)
     if data["guide"]:
         _say(data["guide"] + "\n")
+    if data["notice"]:
+        _say(data["notice"] + "\n")
     if not data["messages"]:
         _say("No new mail.")
     for item in data["messages"]:
@@ -732,6 +739,18 @@ def cmd_remove(args: argparse.Namespace) -> int:
     return 0
 
 
+def _hand_over(args: argparse.Namespace, name: str, text: str, key: str | None = None) -> str:
+    message = _call(args, "POST", f"/api/projects/{_quoted(args.project)}/lead",
+                    {"sender": args.sender, "to": name, "body": text, "key": key or uuid4().hex})["message"]
+    return (f"{message['recipient']} leads the project now. Answers to work you gave out go there. "
+            "End your turn and say in one line that you handed over.")
+
+
+def cmd_lead(args: argparse.Namespace) -> int:
+    _say(_hand_over(args, args.name, _text(args), args.key))
+    return 0
+
+
 def cmd_issues(args: argparse.Namespace) -> int:
     from hivelet.issues import run_cli
 
@@ -861,7 +880,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "up": cmd_up, "peer": cmd_peer, "status": cmd_status, "access": cmd_access, "attach": cmd_attach,
             "ask": cmd_mail, "task": cmd_mail, "report": cmd_mail, "inbox": cmd_inbox, "reply": cmd_reply,
             "wait": cmd_wait, "team": cmd_team, "issues": cmd_issues,
-            "add": cmd_add, "remove": cmd_remove,
+            "add": cmd_add, "remove": cmd_remove, "lead": cmd_lead,
             "join": cmd_join, "leave": cmd_leave, "listen": cmd_listen,
             "handoff": cmd_handoff, "receipt": cmd_receipt, "checkpoint": cmd_checkpoint,
         }

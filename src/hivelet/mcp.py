@@ -50,6 +50,8 @@ TOOLS = [
     _tool("add_agent", "Add a teammate or update an existing agent by name. Use a fresh name for a new agent.",
           ("name", "provider"), ("role", "model", "effort")),
     _tool("stop_agent", "Stop the agent's current project session, interrupting any running work.", ("name",)),
+    _tool("hand_over_lead", "As the lead, pass the project to a teammate, for example when your own quota runs low. "
+          "Text is the brief: goal, decisions, who does what, what is open, next step.", ("name", "text"), ("key",)),
     _tool("wait_for_mail", "For a joined session without background commands. Wait up to timeout seconds "
           "and read incoming mail. Prefer hivelet listen in the background when available.", optional=("timeout",)),
 ]
@@ -78,9 +80,8 @@ def _mail(args: argparse.Namespace) -> str:
         f"{m['intent']} from {m['from']} ({m['id']}){' [reply needed]' if m['needs_reply'] else ''}\n{m['body']}"
         for m in inbox["messages"]
     ) or "No new mail."
-    if args.managed and inbox["guide"]:
-        return f"{inbox['guide']}\n\n{text}"
-    return text
+    guide = inbox["guide"] if args.managed else ""
+    return "\n\n".join(part for part in (guide, inbox["notice"], text) if part)
 
 
 def _run(args: argparse.Namespace, name: str, values: dict, cancelled: threading.Event) -> str:
@@ -122,6 +123,8 @@ def _run(args: argparse.Namespace, name: str, values: dict, cancelled: threading
         cli._call(args, "POST", f"/api/agents/{cli._quoted(agent['id'])}/session/stop",
                   {"project_id": args.project, "expected_session_id": agent["session_id"]})
         return f"Stopped {agent['name']}."
+    if name == "hand_over_lead":
+        return cli._hand_over(args, **values)
     if name == "wait_for_mail":
         while not cancelled.is_set() and time.monotonic() < args.deadline:
             if cli._waiting(args) and not cancelled.is_set():

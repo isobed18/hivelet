@@ -100,6 +100,12 @@ Hivelet cannot start your turns, so it never wakes you by itself. When you have 
   hivelet reply ID    answer a question or task. Nothing else tells the sender that you are done
 [End of guide]"""
 
+HAND_OVER = (
+    "You lead this project, so hand it over while you still can. {team} shows who has quota left. Choose a teammate "
+    "on a provider with room, or add one with {add}. Then {lead} with a brief: the goal, decisions made, who does "
+    "what, what is open and the next step. After that end your turn. Keep the lead only if this limit resets before "
+    "you need it, or nobody else has room; then save progress and give yourself no more big work.")
+
 # A provider prompt that would swallow typed text. Mail waits until it is gone.
 _DIALOG = re.compile(r"enter to confirm|trust this folder|do you trust|yes, i trust|do you want to proceed", re.I)
 _ANSI = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;?<>=]*[ -/]*[@-~]")
@@ -313,6 +319,7 @@ class Mail:
         taken = [m for m in self.unread(session) if self._claim(m, host)]
         return {
             "guide": self.take_guide(agent, project, session),
+            "notice": self.low_lead(agent, project),
             "messages": [
                 {"id": m.id, "from": m.sender, "intent": self.label(m), "needs_reply": self.needs_reply(m),
                  "body": quoted(m.body), "created_at": m.created_at.isoformat()} for m in taken
@@ -420,6 +427,38 @@ class Mail:
         guide = LIVE_GUIDE if live else MCP_GUIDE if mcp else GUIDE
         return guide.format(name=agent.name, project=project.name, team=", ".join(team))
 
+    def low_lead(self, agent: Agent, project: Project) -> str:
+        """The lead's own quota is running out: say so once per window, with the way to hand over."""
+        lead = self.runtime.swarm.leader(project.id)
+        if not lead or lead.id != agent.id:
+            return ""
+        if self.mcp_settings(agent, project):
+            words = "The team tool", "add_agent", "call hand_over_lead"
+        else:
+            words = "`hivelet team`", "`hivelet add`", "run `hivelet lead NAME --file PATH`"
+        return self.runtime.continuation.warning(
+            agent, HAND_OVER.format(team=words[0], add=words[1], lead=words[2]))
+
+    def pass_on(self, agent: Agent, project: Project, brief_id: str) -> None:
+        """Receipts and reports the old lead has not read travel with the brief, instead of starting its turns."""
+        session = self.store.get_default_session(agent.id, project.id)
+        turn = self.store.get_turn_for_message(brief_id)
+        passed = []
+        with self.store.atomic() as db:
+            for message in self.runtime.router.queued_for(session.id):
+                if message.channel in PRIVATE_CHANNELS or self.needs_reply(message):
+                    continue
+                own = self.store.get_turn_for_message(message.id)
+                if own:
+                    db.execute("DELETE FROM quota_waits WHERE turn_id=?", (own.id,))
+                if self._claim(message, None):
+                    db.execute("UPDATE mail_reads SET turn_id=? WHERE message_id=?", (turn.id, message.id))
+                    passed.append(f"--- {self.label(message)} from {message.sender}, {message.id}\n"
+                                  + quoted(message.body))
+            if passed:
+                db.execute("UPDATE messages SET body = body || ? WHERE id=?", (
+                    f"\n\nMail {agent.name} had not read yet:\n" + "\n\n".join(passed), brief_id))
+
     def forget_guide(self, session_id: str) -> None:
         """The turn that carried the guide failed, so the next one carries it again."""
         with self.store.atomic() as db:
@@ -446,7 +485,7 @@ class Mail:
         reports = [m for m in self.unread(session)
                    if (m.intent == "report" or self.deferred(m.id)) and m.id != message.id]
         guide = self.take_guide(agent, project, session)
-        parts = [guide, body]
+        parts = [guide, body, self.low_lead(agent, project)]
         parts += [f"[Hivelet report from {m.sender}, received while you were away]\n{quoted(m.body)}"
                   for m in reports]
         return "\n\n".join(p for p in parts if p), reports, bool(guide)
@@ -621,10 +660,10 @@ class Mail:
         """Between-tools response: mention each unread message once, without its content."""
         from .server import canonical_provider  # server imports this module
 
-        agent, _, session = self.member(agent_ref, project_ref)
+        agent, project, session = self.member(agent_ref, project_ref)
         seen = self._told | self._nudged.keys()
         new = [m for m in self.unread(session) if m.intent != "report" and m.id not in seen]
-        warning = self.runtime.continuation.warning(agent)
+        warning = self.low_lead(agent, project) or self.runtime.continuation.warning(agent)
         if not new and not warning:
             return {}
         self._told.update(m.id for m in new)

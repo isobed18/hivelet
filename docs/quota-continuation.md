@@ -21,6 +21,19 @@ At **10% or less**, the between-tools hook warns the agent once per window. It g
 reported reset time and asks the agent to save progress with a commit or
 `hivelet checkpoint`, finish the current unit and stop cleanly.
 
+## When the lead runs low
+
+The lead is told earlier, at **20% or less**, at the start of its next turn, between two tool calls or in its inbox.
+It can hand the project over with `hivelet lead NAME --file PATH` (`hand_over_lead` over MCP). The file is a brief
+for the new lead. The lead decides when and to whom, and may keep the role if the reset is close.
+
+- Unread receipts and reports go along with the brief, and later answers to work the old lead gave out go to the new
+  lead. Questions addressed to the old lead stay with it.
+- The old lead stays on the team. The dashboard shows who took over.
+- A teammate that has 10% or less itself, or cannot send mail in this project, is refused.
+- If the new lead's first turn fails, the role goes back to the old one.
+- A lead that is already stopped by its limit cannot hand over. Choose another lead in the dashboard.
+
 Overload (503, 529) and context-length errors are failures, never quota holds.
 If the CLI reports exhaustion, Hivelet records the exited process. With a confirmed
 native session, the original task keeps its queue position. After recovery, Hivelet

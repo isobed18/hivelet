@@ -24,7 +24,7 @@ from hivelet.server import create_app
 from test_server_api import create_team, env, hold_next_turns, send, team, wait_until  # noqa: F401
 
 PORT = 18790
-TOOLS = {"team", "send", "inbox", "reply", "check", "add_agent", "stop_agent"}
+TOOLS = {"team", "send", "inbox", "reply", "check", "add_agent", "stop_agent", "hand_over_lead"}
 
 
 @pytest.fixture

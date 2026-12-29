@@ -2008,6 +2008,13 @@ class OrchestratorIn(BaseModel):
     agent: str | None
 
 
+class HandOverIn(BaseModel):
+    sender: str
+    to: str
+    body: str = Field(min_length=1, max_length=32000)
+    key: str = Field(min_length=1, max_length=160)
+
+
 class RemoveAgentIn(BaseModel):
     reason: str | None = Field(default=None, max_length=500)
 
@@ -2115,6 +2122,12 @@ def create_app(
         runtime.swarm.configure(project.id, payload.agent)
         return {"enabled": payload.agent is not None}
 
+    @app.post("/api/projects/{project_id}/lead")
+    def hand_over_lead(project_id: str, payload: HandOverIn) -> dict[str, Any]:
+        if not payload.body.strip():
+            raise ValueError("Write a brief for the new lead.")
+        return runtime.swarm.hand_over(project_id, payload.sender, payload.to, payload.body, payload.key)
+
     @app.put("/api/projects/{project_id}/limits")
     def set_usage_limit(project_id: str, payload: LimitIn) -> dict[str, Any]:
         project = runtime.resolve_project(project_id)
@@ -2210,7 +2223,7 @@ def create_app(
             payload.idempotency_key or ""
         ).startswith(
             ("incident:", "replacement:", "checkpoint:", "removed:", "receipt:", "reply:", "redeliver:", "issue-watch:",
-             "result:", "undelivered:", "followup:")
+             "result:", "undelivered:", "followup:", "lead:")
         ):
             raise ValueError("Reserved orchestration metadata.")
         return runtime.send_message(

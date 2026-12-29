@@ -2,7 +2,7 @@
 
 Managed Claude Code and Codex sessions in [default and edit modes](agent-mail.md#default-and-edit-modes)
 get the bridge automatically. They can use `team`, `send`, `inbox`, `reply` and `check`. Only the
-project orchestrator also gets `add_agent` and `stop_agent`. Answers wake managed agents automatically.
+project orchestrator also gets `add_agent`, `stop_agent` and `hand_over_lead`. Answers wake managed agents automatically.
 
 ## Manual setup for independent sessions
 
@@ -57,6 +57,7 @@ Use `send` and keep the message ID for `check`. Read `inbox` and `reply` to ques
 To show a later result on the dashboard, use `send` with `to="operator"`, `kind="report"` and the result in `text`.
 Run `hivelet listen` in the background or call `wait_for_mail` for up to 50 seconds.
 `add_agent` can update an existing name. `stop_agent` interrupts its project session.
+`hand_over_lead` makes a teammate the lead, with `text` as its brief.
 Closing the client leaves the session joined. Run `hivelet leave` to return it to Hivelet.
 
 The stdio tools subset supports [2026-07-28 discovery](https://modelcontextprotocol.io/specification/2026-07-28/server/discover)

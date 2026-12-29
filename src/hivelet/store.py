@@ -122,6 +122,13 @@ CREATE TABLE IF NOT EXISTS orchestration (
     project_id TEXT PRIMARY KEY REFERENCES projects(id),
     agent_id TEXT NOT NULL REFERENCES agents(id)
 );
+-- A lead that passed the project on. message_id is its brief; answers to anything it sent before go to the new lead.
+CREATE TABLE IF NOT EXISTS lead_moves (
+    message_id TEXT PRIMARY KEY REFERENCES messages(id),
+    project_id TEXT NOT NULL REFERENCES projects(id),
+    from_id TEXT NOT NULL REFERENCES agents(id),
+    to_id TEXT NOT NULL REFERENCES agents(id)
+);
 CREATE TABLE IF NOT EXISTS profile_bindings (
     provider TEXT NOT NULL,
     alias TEXT NOT NULL,

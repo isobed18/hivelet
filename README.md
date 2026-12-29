@@ -26,6 +26,8 @@ between them myself. It is a small tool for one person, not a company platform.
   Hivelet never starts a second copy of a session you have open.
 - **Quota is part of the plan.** The lead sees what is left in each window and when it resets. When a subscription runs
   out, its tasks wait and start once by themselves after the reset, while other providers keep working.
+- **Work moves between providers.** An agent that runs low, or whose context is full, writes a handoff and the lead can
+  give the rest to a fresh agent on another provider. A lead whose own quota runs low can hand over the whole project.
 - **Every message has a receipt.** Queued, delivered, answered or failed. Retries with the same key do nothing twice, and
   a restart does not repeat work that may already have run.
 - **It uses the official CLIs and your existing logins.** No API keys, no token extraction, no account switching. If a
@@ -91,6 +93,7 @@ provider and no quota.
 | `hivelet report operator --body "..."` | Show you a finished result in the dashboard |
 | `hivelet inbox`, `hivelet reply ID` | Read and answer mail |
 | `hivelet listen` | Ends when mail arrives. Run it in the background of a joined session |
+| `hivelet lead NAME --file PATH` | As the lead, hand the project to a teammate with a brief |
 | `hivelet issues [N]` | Open GitHub issues, or one of them |
 | `hivelet mcp` | The same tools for an MCP client |
 | `hivelet doctor`, `hivelet skill` | Check this computer, and teach your own CLI to lead |

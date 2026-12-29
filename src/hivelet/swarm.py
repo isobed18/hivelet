@@ -106,6 +106,62 @@ class Swarm:
                 raise ValueError("Choose a member of this project.")
             db.execute("INSERT OR REPLACE INTO orchestration VALUES (?, ?)", (project, agent.id))
 
+    def hand_over(self, project_ref, sender, target, body, key):
+        """The lead passes the project on: role, brief and unread receipts move in one transaction."""
+        runtime = self.runtime
+        project = runtime.resolve_project(project_ref)
+        old, new = runtime.resolve_agent(sender), runtime.resolve_agent(target)
+        key = f"lead:{project.id}:{old.id}:{key}"
+        done = self.store.get_message_by_key(key)
+        if done:
+            if done.recipient_agent_id != new.id or body not in done.body:
+                raise IdempotencyConflictError("This key was already used for a different handover.")
+            return runtime._send_payload(done.id, done.session_id, deduplicated=True, dispatched=False,
+                                         steering_mode=None)
+        if new.id == old.id:
+            raise ValueError("Choose a teammate, not yourself.")
+        session = self.store.get_default_session(new.id, project.id)
+        if new.provider == "remote" or not session or self.store.is_removed(new.id):
+            raise ValueError(f"{new.name} is not a local member of this project.")
+        if session.state not in (SessionState.IDLE, SessionState.ACTIVE):
+            raise SessionStateError(f"{new.name}'s session is {session.state}. Choose someone else.")
+        mail = runtime.mail
+        if not (mail.is_live(session.id) or mail.enabled(project) or mail.mcp_settings(new, project)):
+            raise ValueError(f"{new.name} cannot send mail here, so it cannot lead. "
+                             f"{new.provider} needs --full-access.")
+        short = runtime.continuation.short(new)
+        if short:
+            raise SessionStateError(f"{new.name} has little quota itself ({short}). Choose another provider.")
+        with self.store.atomic() as db:
+            lead = self.leader(project.id)
+            if not lead or lead.id != old.id:
+                raise SessionStateError(f"Only the lead can hand over. {lead.name if lead else 'Nobody'} leads now.")
+            result = runtime.send_message(
+                new.id, f"You lead this project now. {old.name} handed it to you. Answers to work {old.name} gave out "
+                "come to you. When what the operator asked for is finished, report it to the operator.\n\n" + body,
+                project_id=project.id, sender=old.name, channel="agent", idempotency_key=key, dispatch=False)
+            brief = result["message"]["id"]
+            db.execute("INSERT INTO lead_moves VALUES (?,?,?,?)", (brief, project.id, old.id, new.id))
+            self.configure(project.id, new.name)
+            mail.pass_on(old, project, brief)
+            # Everyone's next turn names the new lead.
+            db.execute("UPDATE sessions SET guide_version=NULL WHERE project_id=? AND agent_id<>?",
+                       (project.id, old.id))
+            mail.report_to_operator(project, old.name, f"{new.name} ({new.provider}) leads the project now. "
+                                    "I handed it over.", f"lead:{brief}")
+        runtime._dispatch_queued(self.store.get_session(session.id))
+        return result
+
+    def _owner(self, message):
+        """Who hears about work: its sender, or the present lead if the sender has handed the project over since."""
+        sender = self.store.get_agent_by_name(message.sender)
+        if sender and self.store._one(
+            "SELECT 1 FROM lead_moves v JOIN messages b ON b.id=v.message_id JOIN messages m ON m.id=?"
+            " WHERE v.project_id=? AND v.from_id=? AND m.rowid<=b.rowid", (message.id, message.project_id, sender.id),
+        ):
+            return self.leader(message.project_id) or sender
+        return sender
+
     def _current(self, message):
         session = self.store.get_default_session(message.recipient_agent_id, message.project_id)
         if not session or session.id != message.session_id:
@@ -146,7 +202,7 @@ class Swarm:
                 raise SessionStateError("A succession was already requested for this task.")
             lead = self.leader(message.project_id)
             if data.relinquish and (not lead or lead.id == actor.id):
-                raise ValueError("Select a different project orchestrator before yielding.")
+                raise ValueError("The lead cannot yield a task. Hand the project over with `hivelet lead NAME`.")
             db.execute("INSERT INTO checkpoints VALUES(?,?,?,?,?)",
                        (source, key, data.body, data.relinquish, datetime.now(UTC).isoformat()))
         if data.relinquish and message.delivery_state == DeliveryState.ANSWERED:
@@ -283,7 +339,8 @@ class Swarm:
         }
         # A worker needs a normal receipt turn to finish its parent's task. The incident
         # requires a private JSON decision, which must never become that parent's answer.
-        if (message.channel == "agent" and message.intent != "report" and message.sender == lead.name
+        owner = self._owner(message)
+        if (message.channel == "agent" and message.intent != "report" and owner and owner.id == lead.id
                 and message.error and not self.store._one(
                     "SELECT 1 FROM handoff_waits WHERE child_id=? AND settled_by IS NULL", (source,))):
             event["error"] = message.error
@@ -306,7 +363,17 @@ class Swarm:
             text = message.error
         if message.channel != "agent" or message.in_reply_to or message.intent == "report":
             return None
-        sender = self.store.get_agent_by_name(message.sender)
+        move = self.store._one("SELECT * FROM lead_moves WHERE message_id=?", (message.id,))
+        if move:
+            lead = self.leader(message.project_id)
+            if outcome == "answered" or not lead or lead.id != move["to_id"]:
+                return None
+            # The new lead never got going. Without this nobody would lead.
+            with self.store.atomic() as db:
+                self.configure(message.project_id, message.sender)
+                db.execute("DELETE FROM lead_moves WHERE message_id=?", (message.id,))
+            text = f"{text}\nYou lead the project again."
+        sender = self._owner(message)
         if not sender or sender.id == message.recipient_agent_id or self.store.is_removed(sender.id) or (
             self.store.get_default_session(sender.id, message.project_id) is None
         ):
@@ -324,8 +391,10 @@ class Swarm:
                          "You will be woken again when the work is finished. Do not proceed or ask again yet.")
         elif followup:
             verb = "sent a final answer to"
+        whose = "your" if sender.name == message.sender else f"{message.sender}'s"
         notice = (
-            f"Receipt: {message.recipient} {verb} your {'question' if message.intent == 'ask' else 'handoff'}"
+            f"Receipt: {message.recipient} {verb} {whose}"
+            f" {'question' if message.intent == 'ask' else 'handoff'}"
             f" {message.id}"
             f"{' (thread ' + message.thread_ref + ')' if message.thread_ref else ''}.\n"
             f"{'Reply' if outcome == 'answered' else 'Error'}:\n{body or '(empty)'}\n\n"
@@ -368,7 +437,9 @@ class Swarm:
             return
         with self.store.atomic() as db:
             lead = self.leader(notice.project_id)
-            if not lead or lead.id != notice.recipient_agent_id:
+            asked = notice.recipient_agent_id
+            if not lead or (lead.id != asked and not self.store._one(
+                "SELECT 1 FROM lead_moves WHERE project_id=? AND from_id=?", (notice.project_id, asked))):
                 return
             if self.store.has_continuation(notice.thread_ref):
                 return
