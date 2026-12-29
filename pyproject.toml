@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hivelet"
+version = "0.1.0"
+description = "Turns your Claude Code, Codex and Antigravity subscriptions into one team on your project."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "pydantic>=2.6",
+    "pywinpty>=2.0.15; sys_platform == 'win32'",
+    "websockets>=13",
+]
+
+[project.scripts]
+hivelet = "hivelet.cli:main"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "ruff==0.12.0",
+    "httpx>=0.27",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+hivelet = ["web/*", "web/vendor/*/*", "skill/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# Merged from #3/#4 (PR #5), which predates this ruff config. Only stylistic
+# upgrade/sort rules are waived; bug rules (F, B, E) still apply. Owners of
+# those modules should drop these entries when they adopt the shared style.
+"src/hivelet/quota.py" = ["UP", "I001", "SIM108", "E501"]
+"src/hivelet/github_onboarding.py" = ["UP", "I001", "SIM108", "E501"]
+"tests/test_quota_and_onboarding.py" = ["UP", "I001", "SIM108", "E501"]
+# Merged from #2 (PR #6), same rationale.
+"src/hivelet/adapters/*.py" = ["I001", "UP017"]
+"src/hivelet/process_manager.py" = ["I001", "UP017", "SIM112", "RUF012"]
+"src/hivelet/steering.py" = ["I001", "UP017"]
+"tests/test_process_and_adapters.py" = ["I001", "UP017"]

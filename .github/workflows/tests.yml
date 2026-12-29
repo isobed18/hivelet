@@ -1,0 +1,44 @@
+name: tests
+on:
+  push:
+    branches: [main, "ci/**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.12"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m ruff check src tests examples
+      - run: python -m pytest -p no:cacheprovider
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install build && python -m build --wheel
+      - name: The installed wheel serves the dashboard
+        run: |
+          python -m venv /tmp/clean && /tmp/clean/bin/pip install dist/*.whl
+          cd /tmp && HIVELET_HOME=/tmp/home /tmp/clean/bin/hivelet up --port 8899 &
+          for i in $(seq 30); do curl -sf localhost:8899/health && break; sleep 1; done
+          curl -sf localhost:8899/ | grep -q Hivelet
+          curl -sf localhost:8899/vendor/xterm/xterm.js | head -c 100 | wc -c | grep -q 100

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <style>.rest { fill: #1a1e1c } @media (prefers-color-scheme: dark) { .rest { fill: #eceeec } }</style>
+  <path fill="#e5aa2b" d="M12 1.2l5 2.9v5.8l-5 2.9-5-2.9V4.1z"/>
+  <path class="rest" d="M6.3 11.3l5 2.9V20l-5 2.9-5-2.9v-5.8zM17.7 11.3l5 2.9V20l-5 2.9-5-2.9v-5.8z"/>
+</svg>

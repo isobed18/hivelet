@@ -1,0 +1,53 @@
+# Secrets, credentials, and account data (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*credentials*.json
+*secrets*
+auth.json
+peers.json
+access-token
+provider_limits.json
+
+# Local runtime state, databases, and real session logs (never commit)
+state/
+data/
+logs/
+*.log
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+sessions.json
+sessions.json.bak
+resume_queue.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Node / JS / TS
+node_modules/
+.next/
+.vite/
+coverage/
+npm-debug.log*
+pnpm-debug.log*
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

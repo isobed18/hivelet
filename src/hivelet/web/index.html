@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Hivelet</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="styles.css?v=11" />
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <header class="topbar">
+      <a class="wordmark" href="./" aria-label="Hivelet home">
+        <svg class="wordmark-glyph" viewBox="0 0 24 24" aria-hidden="true"><path class="lead-cell" d="M12 1.2l5 2.9v5.8l-5 2.9-5-2.9V4.1z"/><path d="M6.3 11.3l5 2.9V20l-5 2.9-5-2.9v-5.8zM17.7 11.3l5 2.9V20l-5 2.9-5-2.9v-5.8z"/></svg>
+        <span class="wordmark-text">Hivelet</span>
+      </a>
+      <select id="project-select" class="project-select" aria-label="Project"></select>
+      <nav class="view-bar" aria-label="View">
+        <button type="button" id="graph-tab" aria-pressed="true">Team</button>
+        <button type="button" id="inbox-tab" aria-pressed="false">Conversations</button>
+      </nav>
+      <div class="topbar-actions">
+        <button id="connect-repo-btn" type="button" class="btn btn-ghost btn-sm">Connect repo</button>
+        <button id="add-agent-btn" type="button" class="btn btn-primary btn-sm" hidden>Add agent</button>
+      </div>
+    </header>
+    <p id="offline-bar" class="offline-bar" role="status" hidden></p>
+
+    <section class="quota-strip" aria-label="Quota left per provider">
+      <div id="quota-pills" class="quota-pills"></div>
+      <div id="quota-detail" class="quota-detail" role="status" hidden></div>
+    </section>
+
+    <!-- Team -->
+    <main id="graph-view" aria-label="Team">
+      <section class="graph-surface" aria-label="Agents">
+        <div id="graph-scroll"><div id="graph-bounds"><div id="graph-stage">
+          <div class="empty-state"><p class="empty-title">Loading&hellip;</p></div>
+        </div></div></div>
+        <div class="graph-tools">
+          <span class="line-key">waits for an answer from</span>
+          <span id="graph-count"></span>
+        </div>
+      </section>
+      <aside class="handoff-pane" aria-label="Activity">
+        <section id="results" class="pane-section" hidden>
+          <h2 class="pane-title">Results</h2>
+          <div id="result-list" class="row-list"></div>
+        </section>
+        <section class="pane-section">
+          <h2 class="pane-title">Needs you</h2>
+          <div id="attention-list" class="row-list"></div>
+        </section>
+        <section class="pane-section">
+          <h2 class="pane-title">Between agents</h2>
+          <div id="handoff-list" class="row-list"></div>
+        </section>
+        <details id="project-settings" class="pane-section" hidden>
+          <summary>Lead and limits</summary>
+          <label class="pane-title" for="orchestrator">Lead, who plans and hands out the work</label>
+          <select id="orchestrator" class="project-select"></select>
+          <div id="usage-limits"></div>
+          <p id="permission-line" class="muted-note" hidden></p>
+        </details>
+      </aside>
+    </main>
+
+    <!-- Conversations -->
+    <main id="inbox-view" class="workspace" hidden>
+      <nav class="sidebar" aria-label="Conversations">
+        <button id="all-comms-btn" type="button" class="agent-card" aria-current="true">
+          <span class="agent-name">All messages</span>
+        </button>
+        <div id="agent-hierarchy" class="agent-hierarchy"></div>
+      </nav>
+
+      <section class="conversation-pane" aria-label="Conversation">
+        <div class="pane-header conversation-header">
+          <div class="conversation-identity">
+            <span id="selected-status-dot" class="status-dot status-idle" aria-hidden="true" hidden></span>
+            <div class="conversation-meta">
+              <div class="conversation-title-line">
+                <h1 id="selected-title" class="conversation-title">All messages</h1>
+                <span id="selected-orchestrator" class="lead-tag" hidden>Lead</span>
+                <span id="selected-provider-badge" class="provider-badge" hidden></span>
+              </div>
+              <p id="selected-subtitle" class="conversation-subtitle">All projects</p>
+            </div>
+          </div>
+
+          <div class="conversation-actions">
+            <button
+              id="header-open-cli-btn"
+              type="button"
+              class="btn btn-secondary btn-sm"
+              hidden
+            >
+              Open CLI
+            </button>
+
+            <div id="session-menu-wrap" class="menu-wrap" hidden>
+              <button
+                id="session-menu-btn"
+                type="button"
+                class="btn btn-ghost btn-icon"
+                aria-label="More actions"
+                aria-haspopup="menu"
+                aria-expanded="false"
+                aria-controls="session-menu"
+              >
+                &#8943;
+              </button>
+              <div id="session-menu" class="dropdown-menu" role="menu" hidden>
+                <button type="button" class="dropdown-item" role="menuitem" data-session-action="toggle">
+                  Stop
+                </button>
+                <button type="button" class="dropdown-item" role="menuitem" data-session-action="local">
+                  Open CLI in its own window
+                </button>
+                <div class="dropdown-divider" role="separator"></div>
+                <button type="button" class="dropdown-item" role="menuitem" data-session-action="new">
+                  New session&hellip;
+                </button>
+                <button type="button" class="dropdown-item dropdown-item-danger" role="menuitem" data-session-action="reset">
+                  Reset session&hellip;
+                </button>
+                <button type="button" class="dropdown-item dropdown-item-danger" role="menuitem" data-session-action="remove">
+                  Remove agent&hellip;
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div
+          id="message-timeline"
+          class="message-timeline"
+          role="log"
+          aria-live="polite"
+          aria-label="Messages"
+          tabindex="0"
+        ></div>
+
+        <form id="composer-form" class="composer" novalidate>
+          <div id="composer-notice" class="composer-notice" hidden></div>
+
+          <div class="composer-box">
+            <label class="sr-only" for="composer-input">Message to agent</label>
+            <textarea
+              id="composer-input"
+              class="composer-input"
+              rows="2"
+              placeholder="Choose an agent to write to"
+              disabled
+            ></textarea>
+
+            <details id="turn-settings" class="turn-settings" hidden>
+              <summary id="turn-summary">Model &amp; effort</summary>
+              <div class="turn-fields">
+                <label>Model
+                  <input type="text" id="turn-model" autocomplete="off" spellcheck="false" placeholder="Provider default">
+                </label>
+                <label>Effort
+                  <select id="turn-effort"></select>
+                </label>
+              </div>
+            </details>
+            <div class="composer-footer">
+              <span id="composer-hint" class="composer-hint">Ctrl+Enter to send</span>
+
+              <div class="composer-buttons">
+                <button
+                  id="send-btn"
+                  type="submit"
+                  class="btn btn-primary btn-sm"
+                  disabled
+                >
+                  Send
+                </button>
+
+                <button
+                  id="interrupt-steer-btn"
+                  type="button"
+                  class="btn btn-accent btn-sm"
+                  hidden
+                >
+                  Stop and send now
+                </button>
+
+                <button
+                  id="queue-next-btn"
+                  type="button"
+                  class="btn btn-primary btn-sm"
+                  hidden
+                >
+                  Send next
+                </button>
+              </div>
+            </div>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- Connect Repo Modal -->
+  <div id="connect-repo-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="connect-repo-title" hidden>
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="connect-repo-title" class="modal-title">Connect repository</h2>
+          <p id="connect-repo-subtitle" class="modal-subtitle"></p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal="connect-repo-modal" aria-label="Close modal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div id="github-auth-bar" class="auth-bar">
+          <span class="auth-status-text">Checking GitHub&hellip;</span>
+          <button id="refresh-github-btn" type="button" class="btn btn-ghost btn-xs">Refresh</button>
+        </div>
+
+        <!-- Step 1: Repo Selection -->
+        <div id="onboard-step-select" class="onboard-step">
+          <div class="field-row">
+            <div class="field-grow">
+              <label class="field-label" for="repo-search-input">Repository</label>
+              <input
+                id="repo-search-input"
+                type="search"
+                class="text-input"
+                placeholder="Filter by name or description"
+                autocomplete="off"
+              />
+            </div>
+            <div class="field-compact">
+              <label class="field-label" for="propose-provider-select">Propose with</label>
+              <select id="propose-provider-select" class="text-input">
+                <option value="claude">Claude</option>
+                <option value="codex">Codex</option>
+                <option value="antigravity">Antigravity</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="repo-list" class="repo-list" role="listbox" aria-label="Authorized repositories">
+            <div class="empty-state compact">
+              <p class="empty-hint">Loading&hellip;</p>
+            </div>
+          </div>
+
+          <div class="modal-footer-inline">
+            <span id="selected-repo-hint" class="muted-note">No repository selected</span>
+            <button id="propose-team-btn" type="button" class="btn btn-primary btn-sm" disabled>
+              Connect &amp; Propose Team
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 2: Review Proposed Team & Launch -->
+        <div id="onboard-step-team" class="onboard-step" hidden>
+          <div id="onboard-summary" class="onboard-summary">
+            <div class="onboard-summary-head">
+              <strong id="onboard-project-name" class="onboard-project-name"></strong>
+              <button id="onboard-back-btn" type="button" class="btn btn-ghost btn-xs">&larr; Back</button>
+            </div>
+            <div id="detected-stack-tags" class="tag-row"></div>
+          </div>
+
+          <details id="proposal-prompt-disclosure" class="subtle-disclosure">
+            <summary>View proposal brief</summary>
+            <pre id="proposal-prompt-text" class="code-preview"></pre>
+          </details>
+
+          <div class="team-editor-head">
+            <span id="proposed-team-label" class="field-label">Proposed team</span>
+            <button id="add-proposed-agent-btn" type="button" class="btn btn-ghost btn-xs">+ Another agent</button>
+          </div>
+
+          <div id="proposed-team-list" class="proposed-team-list"></div>
+
+          <div class="modal-footer-inline">
+            <span id="start-team-hint" class="muted-note">You can mix providers.</span>
+            <button id="start-team-btn" type="button" class="btn btn-primary btn-sm">
+              Start Team
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive CLI Modal -->
+  <div id="cli-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cli-modal-title" hidden>
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <div>
+          <h2 id="cli-modal-title" class="modal-title">CLI session</h2>
+          <p id="cli-modal-subtitle" class="modal-subtitle"></p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" data-close-modal="cli-modal" id="cli-close">Close</button>
+      </div>
+
+      <div class="modal-body">
+        <div id="cli-status-banner" class="cli-status-banner" role="status"></div>
+        <p id="cli-help" class="muted-note" hidden></p>
+        <div id="terminal-screen"></div>
+        <button id="terminal-end" class="btn btn-danger btn-xs" type="button" hidden>End CLI</button>
+
+        <label class="field-label" for="cli-command-code">Command</label>
+        <div class="command-box">
+          <code id="cli-command-code" class="command-code"></code>
+          <button id="copy-cli-cmd-btn" type="button" class="btn btn-secondary btn-xs">Copy</button>
+        </div>
+
+        <button id="cli-open-local" class="btn btn-primary btn-sm" type="button" hidden>Open in its own window</button>
+
+        <p id="cli-cwd-line" class="muted-note" hidden></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm a new session, a reset or a removal -->
+  <div id="session-action-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="session-action-title" hidden>
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <div>
+          <h2 id="session-action-title" class="modal-title">Session</h2>
+          <p id="session-action-desc" class="modal-subtitle"></p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal="session-action-modal" aria-label="Close modal">&times;</button>
+      </div>
+      <form id="session-action-form" class="modal-body">
+        <div>
+          <label class="field-label" for="session-action-reason">Reason (optional)</label>
+          <input
+            id="session-action-reason"
+            type="text"
+            class="text-input"
+            maxlength="500"
+            autocomplete="off"
+          />
+        </div>
+        <p id="session-action-error" class="form-error" role="alert" hidden></p>
+        <div class="modal-footer-inline is-end">
+          <button type="button" class="btn btn-ghost btn-sm" data-close-modal="session-action-modal">Cancel</button>
+          <button id="session-action-confirm-btn" type="submit" class="btn btn-primary btn-sm">Confirm</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" role="status" aria-live="polite" aria-atomic="false"></div>
+
+  <script src="app.js?v=10" defer></script>
+</body>
+</html>
