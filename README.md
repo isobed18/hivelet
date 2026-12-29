@@ -2,12 +2,13 @@
 
 # Hivelet
 
-**For people who subscribe to more than one AI coding provider.** Hivelet turns your Claude Code, Codex and Antigravity
-into one team on your project.
+**Use your Claude Code, Codex and Antigravity subscriptions as if they were one.** You don't have to watch the usage limits.
 
-You talk to one agent, the lead. It splits the work, hands each part to the agent that suits it, and is woken up when they
-are done. The agents can ask each other questions directly, so you stop copying messages between terminals. The lead also
-sees how much of each subscription is left, so you don't have to keep track of that either.
+You talk to one agent, the lead. It sees how much is left on each subscription and gives the work to whoever has room.
+When one is about to run out, the lead can get a handoff from that agent and continue on another provider. If the lead itself
+runs low, it can hand the project over too. The agents message each other directly, so you stop copying things between terminals.
+
+Each subscription keeps its own limits. You just stop leaving two of them idle while the third runs out.
 
 It runs natively on Windows, without WSL or tmux, and on macOS and Linux.
 
@@ -15,19 +16,19 @@ It runs natively on Windows, without WSL or tmux, and on macOS and Linux.
 
 <sub>A real run. Only the quota numbers were set for the recording.</sub>
 
-I built it because I had several subscriptions and used them one at a time, in separate terminals, carrying everything
-between them myself. It is a small tool for one person, not a company platform.
+I built it because I had several subscriptions, used them one at a time in separate terminals, and kept checking which one
+still had usage left. It is a small tool for one person, not a company platform.
 
 ## What it does
 
-- **Agents message each other directly.** `ask` and `task` wake a teammate and the answer wakes the sender. `report`
-  waits for a quiet moment. Agents do not spend turns polling. A working agent hears about new mail between two tool calls.
-- **Your own CLI session can be the lead.** Open Claude Code (or Codex, or Antigravity) as usual and join the project.
-  Hivelet never starts a second copy of a session you have open.
 - **Quota is part of the plan.** The lead sees what is left in each window and when it resets. When a subscription runs
   out, its tasks wait and start once by themselves after the reset, while other providers keep working.
 - **Work moves between providers.** An agent that runs low, or whose context is full, writes a handoff and the lead can
   give the rest to a fresh agent on another provider. A lead whose own quota runs low can hand over the whole project.
+- **Agents message each other directly.** `ask` and `task` wake a teammate and the answer wakes the sender. `report`
+  waits for a quiet moment. Agents do not spend turns polling. A working agent hears about new mail between two tool calls.
+- **Your own CLI session can be the lead.** Open Claude Code (or Codex, or Antigravity) as usual and join the project.
+  Hivelet never starts a second copy of a session you have open.
 - **Every message has a receipt.** Queued, delivered, answered or failed. Retries with the same key do nothing twice, and
   a restart does not repeat work that may already have run.
 - **It uses the official CLIs and your existing logins.** No API keys, no token extraction, no account switching. If a
